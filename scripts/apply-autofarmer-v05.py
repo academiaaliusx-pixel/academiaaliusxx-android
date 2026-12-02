@@ -75,7 +75,7 @@ if 'val screen = prefs.getString("screen_state"' not in s:
     old = '''        status.text = "Estado: ${prefs.getString("status", "detenido")}"'''
     new = '''        val screen = prefs.getString("screen_state", "sin lectura")
         val confidence = prefs.getInt("screen_confidence", 0)
-        status.text = "Pantalla: $screen ($confidence%)\nEstado: ${prefs.getString("status", "detenido")}"'''
+        status.text = "Pantalla: $screen ($confidence%)\\nEstado: ${prefs.getString("status", "detenido")}"'''
     if old in s: activity.write_text(s.replace(old, new))
 s = build.read_text().replace("versionCode 4", "versionCode 5").replace("versionName '0.4.0'", "versionName '0.5.0'")
 build.write_text(s)
