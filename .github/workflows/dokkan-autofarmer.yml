@@ -1,6 +1,8 @@
 name: Build Dokkan Auto Farmer APK
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [dokkan-autofarmer-ci]
     paths:
