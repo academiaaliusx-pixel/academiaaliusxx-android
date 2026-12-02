@@ -8,6 +8,7 @@ on:
     paths:
       - "dokkan-autofarmer-source.b64"
       - ".github/workflows/dokkan-autofarmer.yml"
+      - "scripts/apply-autofarmer-v05.py"
   workflow_dispatch:
 
 permissions:
@@ -23,6 +24,8 @@ jobs:
         run: |
           base64 --decode dokkan-autofarmer-source.b64 > /tmp/dokkan-autofarmer.zip
           unzip -q /tmp/dokkan-autofarmer.zip -d .
+      - name: Apply Auto Farmer v0.5 improvements
+        run: python3 scripts/apply-autofarmer-v05.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
