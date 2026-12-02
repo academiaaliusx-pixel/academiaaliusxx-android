@@ -38,6 +38,27 @@ jobs:
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Align Java and Kotlin JVM targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("DokkanAutoFarmerAndroid/app/build.gradle")
+          s = p.read_text()
+          marker = "\\n}\\n\\ndependencies"
+          addition = """
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          """
+          if marker not in s:
+              raise SystemExit("No se encontró el bloque android para ajustar JVM target")
+          s = s.replace(marker, addition + marker, 1)
+          p.write_text(s)
+          PY
       - name: Compile debug APK
         run: gradle -p DokkanAutoFarmerAndroid :app:assembleDebug --stacktrace
       - name: Upload APK
