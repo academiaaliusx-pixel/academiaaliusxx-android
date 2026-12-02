@@ -75,7 +75,7 @@ if 'val screen = prefs.getString("screen_state"' not in s:
     old = '''        status.text = "Estado: ${prefs.getString("status", "detenido")}"'''
     new = '''        val screen = prefs.getString("screen_state", "sin lectura")
         val confidence = prefs.getInt("screen_confidence", 0)
-        status.text = "Pantalla: $screen ($confidence%)\\nEstado: ${prefs.getString("status", "detenido")}"'''
+        status.text = "Pantalla: $screen ($confidence%)\nEstado: ${prefs.getString("status", "detenido")}"'''
     if old in s: activity.write_text(s.replace(old, new))
 s = build.read_text().replace("versionCode 4", "versionCode 5").replace("versionName '0.4.0'", "versionName '0.5.0'")
 build.write_text(s)
@@ -91,6 +91,6 @@ icon_dir.mkdir(parents=True, exist_ok=True)
 shutil.copy2(Path("assets/dokkan_autofarmer_icon.jpg"), icon_dir / "ic_launcher.jpg")
 manifest = root / "app/src/main/AndroidManifest.xml"
 manifest_text = manifest.read_text()
-manifest_text = manifest_text.replace('android:label="Dokkan Auto Farmer"', 'android:label="Dokkan Auto Farmer"\\n        android:icon="@mipmap/ic_launcher"')
+manifest_text = manifest_text.replace('android:label="Dokkan Auto Farmer"', 'android:label="Dokkan Auto Farmer"\n        android:icon="@mipmap/ic_launcher"')
 manifest.write_text(manifest_text)
 print("Official Dokkan Auto Farmer icon added")
