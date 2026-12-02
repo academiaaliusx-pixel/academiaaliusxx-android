@@ -82,3 +82,15 @@ build.write_text(s)
 layout.write_text(layout.read_text().replace("V0.4 · OCR local y motor de decisiones", "V0.5 · OCR local, progreso y control de sesión"))
 readme.write_text(readme.read_text().replace("v0.4.0", "v0.5.0"))
 print("Dokkan Auto Farmer v0.5 patch applied")
+
+
+# Official user-provided launcher logo.
+import base64, shutil
+icon_dir = root / "app/src/main/res/mipmap-nodpi"
+icon_dir.mkdir(parents=True, exist_ok=True)
+shutil.copy2(Path("assets/dokkan_autofarmer_icon.jpg"), icon_dir / "ic_launcher.jpg")
+manifest = root / "app/src/main/AndroidManifest.xml"
+manifest_text = manifest.read_text()
+manifest_text = manifest_text.replace('android:label="Dokkan Auto Farmer"', 'android:label="Dokkan Auto Farmer"\\n        android:icon="@mipmap/ic_launcher"')
+manifest.write_text(manifest_text)
+print("Official Dokkan Auto Farmer icon added")
