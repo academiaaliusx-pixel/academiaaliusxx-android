@@ -44,20 +44,23 @@ jobs:
           from pathlib import Path
           p = Path("DokkanAutoFarmerAndroid/app/build.gradle")
           s = p.read_text()
-          marker = "\\n}\\n\\ndependencies"
-          addition = """
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = '17'
-              }
-          """
-          if marker not in s:
+          nl = chr(10)
+          needle = "}" + nl + nl + "dependencies"
+          replacement = nl.join([
+              "    compileOptions {",
+              "        sourceCompatibility JavaVersion.VERSION_17",
+              "        targetCompatibility JavaVersion.VERSION_17",
+              "    }",
+              "    kotlinOptions {",
+              "        jvmTarget = '17'",
+              "    }",
+              "}",
+              "",
+              "dependencies"
+          ])
+          if needle not in s:
               raise SystemExit("No se encontró el bloque android para ajustar JVM target")
-          s = s.replace(marker, addition + marker, 1)
-          p.write_text(s)
+          p.write_text(s.replace(needle, replacement, 1))
           PY
       - name: Compile debug APK
         run: gradle -p DokkanAutoFarmerAndroid :app:assembleDebug --stacktrace
