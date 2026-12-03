@@ -140,3 +140,10 @@ activity_text = activity_text.replace(
 )
 activity.write_text(activity_text)
 print("Global package visibility and launcher detection corrected")
+
+
+# Temporary CI diagnostic: expose generated Kotlin to the workflow log for implementation review.
+for path in (engine, service, pkg/"ScreenClassifier.kt", activity, pkg/"FarmerSettings.kt"):
+    print("\\n===== SOURCE REVIEW: " + str(path) + " =====")
+    source = path.read_text()
+    print(source[:18000])
