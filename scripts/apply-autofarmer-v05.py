@@ -102,3 +102,41 @@ gradle_text = gradle_text.replace("targetSdk 35", "targetSdk 34")
 gradle_text = gradle_text.replace("versionCode 5", "versionCode 7").replace("versionName '0.5.0'", "versionName '0.7.0'")
 gradle.write_text(gradle_text)
 print("Launcher icon fixed; clean-install package and wider Android compatibility configured")
+
+
+// Fix Dokkan Global package discovery on Android 11+ and use the actual Play package.
+manifest = root / "app/src/main/AndroidManifest.xml"
+manifest_text = manifest.read_text()
+queries = """<queries>
+        <package android:name="com.bandainamcogames.dbzdokkanww" />
+    </queries>
+"""
+if "<queries>" not in manifest_text:
+    manifest_text = manifest_text.replace("<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">",
+        "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n    " + queries.rstrip())
+manifest.write_text(manifest_text)
+
+activity_text = activity.read_text()
+activity_text = activity_text.replace(
+    'const val DOKKAN_PACKAGE = "com.bandainamcoent.dokkanww"',
+    'const val DOKKAN_PACKAGE = "com.bandainamcogames.dbzdokkanww"'
+)
+activity_text = activity_text.replace(
+    'const val DOKKAN_PACKAGE = "com.bandainamcogames.dokkanww"',
+    'const val DOKKAN_PACKAGE = "com.bandainamcogames.dbzdokkanww"'
+)
+if 'const val DOKKAN_PACKAGE = "com.bandainamcogames.dbzdokkanww"' not in activity_text:
+    activity_text = activity_text.replace(
+        'companion object {',
+        'companion object { const val DOKKAN_PACKAGE = "com.bandainamcogames.dbzdokkanww"; '
+    )
+activity.write_text(activity_text)
+
+# Ensure launcher failure is reported with the exact package instead of a misleading Play Store hint.
+activity_text = activity.read_text()
+activity_text = activity_text.replace(
+    '"No encuentro Dokkan Battle Global. Comprueba Google Play."',
+    '"No puedo abrir Dokkan Battle Global (com.bandainamcogames.dbzdokkanww). Comprueba que esté instalado."'
+)
+activity.write_text(activity_text)
+print("Global package visibility and launcher detection corrected")
