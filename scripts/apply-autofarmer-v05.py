@@ -84,13 +84,21 @@ readme.write_text(readme.read_text().replace("v0.4.0", "v0.5.0"))
 print("Dokkan Auto Farmer v0.5 patch applied")
 
 
-# Official user-provided launcher logo.
-import base64, shutil
-icon_dir = root / "app/src/main/res/mipmap-nodpi"
+# Robust launcher icon and clean-install compatibility.
+import re, shutil
+icon_dir = root / "app/src/main/res/drawable-nodpi"
 icon_dir.mkdir(parents=True, exist_ok=True)
-shutil.copy2(Path("assets/dokkan_autofarmer_icon.jpg"), icon_dir / "ic_launcher.jpg")
+shutil.copy2(Path("assets/dokkan_autofarmer_icon.jpg"), icon_dir / "dokkan_autofarmer_icon.jpg")
 manifest = root / "app/src/main/AndroidManifest.xml"
 manifest_text = manifest.read_text()
-manifest_text = manifest_text.replace('android:label="Dokkan Auto Farmer"', 'android:label="Dokkan Auto Farmer"\n        android:icon="@mipmap/ic_launcher"')
+manifest_text = re.sub(r'android:icon="[^"]+"\s*', '', manifest_text)
+manifest_text = re.sub(r'(<application\b)', r'\1\n        android:icon="@drawable/dokkan_autofarmer_icon"', manifest_text, count=1)
 manifest.write_text(manifest_text)
-print("Official Dokkan Auto Farmer icon added")
+gradle = root / "app/build.gradle"
+gradle_text = gradle.read_text()
+gradle_text = gradle_text.replace("applicationId 'com.academiaalius.dokkanautofarmer'", "applicationId 'com.academiaalius.dokkanautofarmer.v07'")
+gradle_text = gradle_text.replace("minSdk 30", "minSdk 26")
+gradle_text = gradle_text.replace("targetSdk 35", "targetSdk 34")
+gradle_text = gradle_text.replace("versionCode 5", "versionCode 7").replace("versionName '0.5.0'", "versionName '0.7.0'")
+gradle.write_text(gradle_text)
+print("Launcher icon fixed; clean-install package and wider Android compatibility configured")
