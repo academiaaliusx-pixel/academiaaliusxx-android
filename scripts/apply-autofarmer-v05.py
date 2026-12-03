@@ -141,9 +141,87 @@ activity_text = activity_text.replace(
 activity.write_text(activity_text)
 print("Global package visibility and launcher detection corrected")
 
+# Safer asynchronous gesture acknowledgement: count a victory only after Android
+# confirms that the labelled Next/Siguiente gesture actually completed.
+s = service.read_text()
+for old_decl, new_decl in (
+    ("    private var running = false", "    @Volatile private var running = false"),
+    ("    private var currentPackage: String? = null", "    @Volatile private var currentPackage: String? = null"),
+    ("    private var lastActionAt = 0L", "    @Volatile private var lastActionAt = 0L"),
+    ("    private var screenshotInFlight = false", "    @Volatile private var screenshotInFlight = false"),
+    ("    private var victoryHandledOnCurrentScreen = false", "    @Volatile private var victoryHandledOnCurrentScreen = false"),
+    ("    private var lastRecognizedState: ScreenState? = null", "    @Volatile private var lastRecognizedState: ScreenState? = null"),
+):
+    s = s.replace(old_decl, new_decl)
+old_state = """                        if (analysis.state != lastRecognizedState) {
+                            lastRecognizedState = analysis.state
+                            if (analysis.state != ScreenState.VICTORY) victoryHandledOnCurrentScreen = false
+                        }"""
+new_state = """                        if (analysis.state != lastRecognizedState) {
+                            lastRecognizedState = analysis.state
+                            // OCR may briefly fluctuate to UNKNOWN/LOADING on the same
+                            // reward screen. Re-arm only after a known forward-flow screen.
+                            if (analysis.state in setOf(
+                                ScreenState.QUEST_MAP, ScreenState.STAGE_SELECT,
+                                ScreenState.TEAM_SELECT, ScreenState.SUPPORT_SELECT,
+                                ScreenState.BATTLE, ScreenState.DEFEAT
+                            )) victoryHandledOnCurrentScreen = false
+                        }"""
+if old_state not in s:
+    raise SystemExit("State transition anchor missing")
+s = s.replace(old_state, new_state)
+old_tap = """                                    engine.recordVictory()
+                                    tap(box.exactCenterX(), box.exactCenterY())
+                                    saveStatus(plan.message + " · " + engine.progressSummary())"""
+new_tap = """                                    tap(box.exactCenterX(), box.exactCenterY()) {
+                                        engine.recordVictory()
+                                        saveStatus(plan.message + " · " + engine.progressSummary())
+                                    }"""
+if old_tap not in s:
+    raise SystemExit("Victory gesture anchor missing")
+s = s.replace(old_tap, new_tap)
+old_fn = """    private fun tap(x: Float, y: Float) {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 100))
+            .build()
+        if (!dispatchGesture(gesture, null, null)) {
+            stopAutomation("Android rechazó el toque")
+        }
+    }"""
+new_fn = """    private fun tap(x: Float, y: Float, onCompleted: () -> Unit) {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 100))
+            .build()
+        val callback = object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                onCompleted()
+            }
 
-# Temporary CI diagnostic: expose generated Kotlin to the workflow log for implementation review.
-for path in (engine, service, pkg/"ScreenClassifier.kt", activity, pkg/"FarmerSettings.kt"):
-    print("\\n===== SOURCE REVIEW: " + str(path) + " =====")
-    source = path.read_text()
-    print(source[:18000])
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                stopAutomation("Android canceló el toque; la victoria no se ha contabilizado")
+            }
+        }
+        if (!dispatchGesture(gesture, callback, handler)) {
+            stopAutomation("Android rechazó el toque; la victoria no se ha contabilizado")
+        }
+    }"""
+if old_fn not in s:
+    raise SystemExit("Tap function anchor missing")
+s = s.replace(old_fn, new_fn)
+service.write_text(s)
+
+# Exact button-label matching avoids tapping unrelated text containing "next".
+s = engine.read_text()
+old_match = """            val label = line.text.lowercase(Locale.ROOT).trim()
+            if (labels.any { label == it || label.contains(it) }) box else null"""
+new_match = """            val label = line.text.lowercase(Locale.ROOT).trim()
+                .trim { !it.isLetterOrDigit() }
+                .replace(Regex("\\\\s+"), " ")
+            if (labels.any { label == it }) box else null"""
+if old_match not in s:
+    raise SystemExit("Button matching anchor missing")
+s = s.replace(old_match, new_match)
+engine.write_text(s)
+print("Safe gesture acknowledgement and exact next-button matching applied")
