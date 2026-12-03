@@ -104,7 +104,7 @@ gradle.write_text(gradle_text)
 print("Launcher icon fixed; clean-install package and wider Android compatibility configured")
 
 
-// Fix Dokkan Global package discovery on Android 11+ and use the actual Play package.
+# Fix Dokkan Global package discovery on Android 11+ and use the actual Play package.
 manifest = root / "app/src/main/AndroidManifest.xml"
 manifest_text = manifest.read_text()
 queries = """<queries>
