@@ -1,0 +1,89 @@
+name: Build Dokkan Auto Farmer APK
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [dokkan-autofarmer-ci]
+    paths:
+      - "dokkan-autofarmer-source.b64"
+      - ".github/workflows/dokkan-autofarmer.yml"
+      - "scripts/apply-autofarmer-v05.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode Android project
+        run: |
+          base64 --decode dokkan-autofarmer-source.b64 > /tmp/dokkan-autofarmer.zip
+          unzip -q /tmp/dokkan-autofarmer.zip -d .
+      - name: Apply Auto Farmer v0.5 improvements
+        run: python3 scripts/apply-autofarmer-v05.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.9"
+      - name: Install Android SDK 35
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Align Java and Kotlin JVM targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("DokkanAutoFarmerAndroid/app/build.gradle")
+          s = p.read_text()
+          nl = chr(10)
+          needle = "}" + nl + nl + "dependencies"
+          replacement = nl.join([
+              "    compileOptions {",
+              "        sourceCompatibility JavaVersion.VERSION_17",
+              "        targetCompatibility JavaVersion.VERSION_17",
+              "    }",
+              "    kotlinOptions {",
+              "        jvmTarget = '17'",
+              "    }",
+              "}",
+              "",
+              "dependencies"
+          ])
+          if needle not in s:
+              raise SystemExit("No se encontró el bloque android para ajustar JVM target")
+          p.write_text(s.replace(needle, replacement, 1))
+          PY
+      - name: Compile debug APK
+        run: gradle -p DokkanAutoFarmerAndroid :app:assembleDebug --stacktrace
+      - name: Align and sign APK with Android APK Signature Scheme v2/v3
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          APK="$(find DokkanAutoFarmerAndroid/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/dokkan-debug.jks" -storepass android123 -keypass android123 -alias dokkan -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Dokkan Auto Farmer, OU=Academia Alius X, O=Academia Alius X, C=ES"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" "$RUNNER_TEMP/dokkan-aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign --ks "$RUNNER_TEMP/dokkan-debug.jks" --ks-key-alias dokkan --ks-pass pass:android123 --key-pass pass:android123 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$RUNNER_TEMP/dokkan-signed.apk" "$RUNNER_TEMP/dokkan-aligned.apk"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/dokkan-signed.apk"
+          cp "$RUNNER_TEMP/dokkan-signed.apk" "$APK"
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dokkan-Auto-Farmer-debug-APK
+          path: DokkanAutoFarmerAndroid/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
