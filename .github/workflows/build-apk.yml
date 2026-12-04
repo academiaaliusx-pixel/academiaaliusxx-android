@@ -20,18 +20,11 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - name: Download exact AAX logo and prepare adaptive icon foreground
+      - name: Download exact AAX logo asset
         run: |
           mkdir -p app/src/main/res/drawable-nodpi
-          curl -fL --retry 3 https://academiaaliusx.com/logo-academia-alius-x.png -o /tmp/aax-logo.png
-          python3 - <<'PY'
-          from PIL import Image
-          src=Image.open('/tmp/aax-logo.png').convert('RGBA')
-          src.thumbnail((432,432),Image.Resampling.LANCZOS)
-          out=Image.new('RGBA',(432,432),(0,0,0,0))
-          out.alpha_composite(src,((432-src.width)//2,(432-src.height)//2))
-          out.save('app/src/main/res/drawable-nodpi/aax_launcher_foreground.png',optimize=True)
-          PY
+          curl -fL --retry 3 https://academiaaliusx.com/logo-academia-alius-x.png -o app/src/main/res/drawable-nodpi/aax_launcher_foreground.png
+          file app/src/main/res/drawable-nodpi/aax_launcher_foreground.png
       - name: Run unit tests and build native APK
         run: gradle test assembleDebug
       - name: Verify APK
