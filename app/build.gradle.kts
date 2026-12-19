@@ -13,8 +13,8 @@ android {
         applicationId = "com.academiaaliusx.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.0.15-native"
+        versionCode = 23
+        versionName = "1.0.16-native"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

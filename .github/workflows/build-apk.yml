@@ -2,7 +2,9 @@ name: Build Native Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+      - release/native-icon-v1.0.16
 permissions:
   contents: read
 jobs:
