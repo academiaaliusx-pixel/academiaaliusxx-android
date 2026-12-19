@@ -6,3 +6,5 @@
 - versionCode 23, versionName 1.0.16-native.
 
 This release branch is built for verification only; backend API integration remains unverified.
+
+- Launcher PNG resources were rebuilt as valid binary assets and checked into the release branch.
