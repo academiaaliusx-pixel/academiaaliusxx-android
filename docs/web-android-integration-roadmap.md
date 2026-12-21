@@ -1,28 +1,22 @@
-# Web + Android integration roadmap
+# Hoja de ruta Web + Android AAX
 
-## Confirmed infrastructure
-- Cloudflare Pages project: `academiaaliusx-app`
-- Production domain: `academiaaliusx.com`
-- Pages Functions are enabled.
-- Production Pages binding uses D1 database `academiaaliusx-db`.
-- Android repository is available; the web source repository is not available in the current GitHub connection.
+## Estado confirmado
+- La app Android es Kotlin + Jetpack Compose y funciona como MVP local.
+- El backend web está en Cloudflare Pages + D1.
+- Pages usa despliegues manuales y no tiene repositorio web vinculado.
+- El ZIP web V24.8.5 incluye un Worker, pero falta verificar que coincide con el código desplegado.
+- Preview D1 no es equivalente a producción y necesita reconciliación.
 
-## Guardrails
-- Do not guess API routes or auth/session semantics.
-- Do not put privileged credentials in the Android app.
-- Do not perform production writes or schema changes during integration discovery.
-- Use staging for integration tests after its schema is reconciled with production.
-- HTTPS only; keep local/offline behavior available.
+## Secuencia segura
+1. Confirmar la versión exacta del Worker que sirve producción.
+2. Inventariar rutas, métodos, payloads, respuestas, cookies, caducidad de sesión y errores.
+3. Reconciliar staging con producción mediante migraciones aditivas, preservando tablas STAAX y con backup.
+4. Crear cliente API Android tipado, con cookie/session manager, timeout, manejo de errores y política offline.
+5. Integrar login/registro/verificación y lectura/edición de perfil.
+6. Integrar torneos, inscripciones, clasificaciones y resultados.
+7. Integrar temporadas y calendario.
+8. Probar en Preview con cuentas de prueba; no usar operaciones destructivas en producción.
+9. Autorizar y validar producción tras completar las pruebas.
 
-## Implementation sequence
-1. Obtain access to the web/Pages Functions source and verify endpoint/auth contract.
-2. Reconcile staging schema with the features to be integrated.
-3. Build a typed Android API layer and test against staging.
-4. Integrate authentication and account/profile read operations.
-5. Integrate tournaments and registration.
-6. Integrate social features (friends, teams, messaging) and notifications.
-7. Add synchronization, offline/error states, and security tests.
-8. Verify production behavior only after staging tests and explicit authorization.
-
-## Current blocker
-Cloudflare metadata and D1 schema inspection do not reveal the deployed Pages Function route handlers or their request/response contracts. The Android client must not implement speculative live writes until these are verified.
+## Fuera de alcance
+No añadir chat ni mensajes privados internos: la comunidad se comunica por sus canales externos existentes. No incluir secrets de Cloudflare/Challonge/Resend en el APK. No adivinar rutas ni payloads; usar únicamente el contrato verificado.
