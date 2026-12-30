@@ -1,6 +1,9 @@
 name: Build Native Android APK
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - release/aax-v24.12.1
   push:
     branches:
       - main
