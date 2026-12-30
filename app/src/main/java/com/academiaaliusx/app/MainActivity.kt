@@ -1,172 +1,366 @@
 package com.academiaaliusx.app
 
 import android.os.Bundle
-import android.content.SharedPreferences
-import android.content.Intent
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
-private val Ink=Color(0xFF10131C); private val Panel=Color(0xFF1A2030); private val Cyan=Color(0xFF42D7F5); private val Muted=Color(0xFF9BA7BC)
-class MainActivity:ComponentActivity(){ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState); val prefs=getSharedPreferences("aliusx_local",MODE_PRIVATE); setContent{AAXApp(prefs)} } }
-@Composable fun AAXApp(prefs:SharedPreferences){
- var selected by remember { mutableIntStateOf(0) }
- var name by remember { mutableStateOf(PlayerProfileRules.sanitizeName(prefs.getString("name",PlayerProfileRules.DEFAULT_NAME)?:PlayerProfileRules.DEFAULT_NAME)) }
- var games by remember { mutableStateOf(PlayerProfileRules.normalizeGames(prefs.getStringSet("games",setOf("Beyblade X"))?.toSet()?:setOf("Beyblade X"))) }
- var registrations by remember { mutableStateOf(prefs.getStringSet("registrations",emptySet())?.toSet()?:emptySet()) }
- var customEvents by remember { mutableStateOf(LocalTournamentRules.decodeEvents(prefs.getStringSet("custom_events",emptySet())?.toSet()?:emptySet())) }
- val labels=listOf("Inicio","Comunidad","Torneos","Perfil"); val icons=listOf(Icons.Filled.Home,Icons.Filled.Groups,Icons.Filled.EmojiEvents,Icons.Filled.Person)
- MaterialTheme(colorScheme=darkColorScheme(primary=Cyan,background=Ink,surface=Panel)){ Scaffold(containerColor=Ink,bottomBar={NavigationBar(containerColor=Panel){labels.forEachIndexed{ i,l->NavigationBarItem(selected=i==selected,onClick={selected=i},icon={Icon(icons[i],l)},label={Text(l)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Cyan,selectedTextColor=Cyan,indicatorColor=Color(0xFF29394A),unselectedTextColor=Muted))}}}){ p->Column(Modifier.fillMaxSize().padding(p).padding(horizontal=18.dp).padding(top=20.dp).verticalScroll(rememberScrollState())){Header();Spacer(Modifier.height(24.dp));when(selected){0->Home(PlayerProfileRules.displayName(name),registrations.size,customEvents.size){selected=it};1->Community(games);2->Tournaments(registrations,customEvents,{id->val updated=if(id in registrations) registrations-id else registrations+id;registrations=updated;prefs.edit().putStringSet("registrations",updated.toSet()).apply()},{title->val updated=LocalTournamentRules.add(customEvents,"local-"+java.util.UUID.randomUUID().toString(),title);customEvents=updated;prefs.edit().putStringSet("custom_events",LocalTournamentRules.encodeEvents(updated).toSet()).apply()},{id->val updatedEvents=LocalTournamentRules.remove(customEvents,id);customEvents=updatedEvents;prefs.edit().putStringSet("custom_events",LocalTournamentRules.encodeEvents(updatedEvents).toSet()).apply();val updatedRegistrations=registrations-id;registrations=updatedRegistrations;prefs.edit().putStringSet("registrations",updatedRegistrations.toSet()).apply()},{id,title->val updatedEvents=LocalTournamentRules.edit(customEvents,id,title);customEvents=updatedEvents;prefs.edit().putStringSet("custom_events",LocalTournamentRules.encodeEvents(updatedEvents).toSet()).apply()});else->Profile(name,games,registrations,customEvents,{value->name=PlayerProfileRules.cleanNameInput(value);prefs.edit().putString("name",name).apply()},{value->games=PlayerProfileRules.normalizeGames(value);prefs.edit().putStringSet("games",games.toSet()).apply()},{payload->name=payload.playerName;games=payload.games;registrations=payload.registrations;customEvents=payload.createdTournaments;prefs.edit().putString("name",name).putStringSet("games",games.toSet()).putStringSet("registrations",registrations.toSet()).putStringSet("custom_events",LocalTournamentRules.encodeEvents(customEvents).toSet()).apply()})};Spacer(Modifier.height(24.dp))}}}}
-@Composable private fun Header(){Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(44.dp).background(Cyan,RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Text("AX",color=Ink,fontWeight=FontWeight.Black,fontSize=17.sp)};Spacer(Modifier.width(12.dp));Column{Text("ACADEMIA ALIUS X",fontWeight=FontWeight.Black,letterSpacing=1.2.sp);Text("COMUNIDAD · JUEGO · COMPETICIÓN",color=Muted,fontSize=10.sp,letterSpacing=.5.sp)}}}
-@Composable private fun Home(name:String,registrationCount:Int,createdCount:Int,navigate:(Int)->Unit){Text("TU UNIVERSO GAMER",color=Cyan,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=1.5.sp);Spacer(Modifier.height(8.dp));Text("¡Bienvenido, $name!",fontSize=30.sp,fontWeight=FontWeight.Black,lineHeight=36.sp);Spacer(Modifier.height(10.dp));Text("Todo tu mundo competitivo, en un solo lugar.",color=Muted);Spacer(Modifier.height(20.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){DashboardStat("Inscripciones guardadas",registrationCount,Modifier.weight(1f));DashboardStat("Torneos creados",createdCount,Modifier.weight(1f))};Spacer(Modifier.height(24.dp));HomeCard("Comunidad","Jugadores y juegos",Icons.Filled.Groups){navigate(1)};HomeCard("Torneos","Competiciones e inscripciones",Icons.Filled.EmojiEvents){navigate(2)};HomeCard("Tu perfil","Personaliza nombre y juegos",Icons.Filled.Person){navigate(3)};HomeCard("Juegos","Beyblade X · Pokémon · Inazuma Eleven",Icons.Filled.SportsEsports){navigate(1)};Text("MVP NATIVO · DATOS LOCALES",color=Muted,fontSize=10.sp,letterSpacing=1.sp)}
-@Composable private fun DashboardStat(label:String,value:Int,modifier:Modifier=Modifier){Card(modifier=modifier,colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){Column(Modifier.padding(16.dp)){Text(value.toString(),color=Cyan,fontSize=28.sp,fontWeight=FontWeight.Black);Text(label,color=Muted,fontSize=12.sp)}}}
-@Composable private fun HomeCard(title:String,subtitle:String,icon:androidx.compose.ui.graphics.vector.ImageVector,click:()->Unit){Card(onClick=click,modifier=Modifier.fillMaxWidth().padding(bottom=12.dp),colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(44.dp).background(Color(0xFF243445),RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){Icon(icon,null,tint=Cyan)};Spacer(Modifier.width(14.dp));Column{Text(title,fontWeight=FontWeight.Bold,fontSize=16.sp);Text(subtitle,color=Muted,fontSize=12.sp)};Spacer(Modifier.weight(1f));Icon(Icons.Filled.ChevronRight,null,tint=Muted)}}}
-@Composable private fun SectionTitle(title:String,subtitle:String){Text(title,fontSize=29.sp,fontWeight=FontWeight.Black);Spacer(Modifier.height(6.dp));Text(subtitle,color=Cyan);Spacer(Modifier.height(18.dp))}
-@Composable private fun Community(games:Set<String>){SectionTitle("Comunidad","Jugadores y juegos");Text("Vista de muestra: aún no consulta jugadores reales.",color=Muted,fontSize=12.sp);Spacer(Modifier.height(12.dp));PlayerProfileRules.availableGames.forEach{g->Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().padding(bottom=10.dp)){Column(Modifier.padding(16.dp)){Text(g,fontWeight=FontWeight.Bold,fontSize=17.sp,color=Cyan);Text(if(g in games)"Seleccionado en tu perfil" else "Explora este espacio",color=Muted,fontSize=12.sp);Text("La búsqueda online y los perfiles se incorporarán con el backend.",fontSize=12.sp)}}}}
-@Composable private fun Tournaments(regs:Set<String>,custom:List<LocalTournament>,toggle:(String)->Unit,add:(String)->Unit,remove:(String)->Unit,edit:(String,String)->Unit){
- val context=LocalContext.current
- SectionTitle("Torneos","Competiciones")
- Text("Eventos de demostración y torneos creados en este dispositivo.",color=Muted,fontSize=12.sp)
- Spacer(Modifier.height(12.dp))
- var title by remember { mutableStateOf("") }
- var search by remember { mutableStateOf("") }
- var filter by remember { mutableStateOf("all") }
- var alphabetical by remember { mutableStateOf(true) }
- Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().padding(bottom=16.dp)){
-  Column(Modifier.padding(16.dp)){
-   Text("Crear torneo local",fontWeight=FontWeight.Bold,fontSize=18.sp,color=Cyan)
-   Spacer(Modifier.height(6.dp))
-   Text("${custom.size}/${LocalTournamentRules.MAX_CREATED_TOURNAMENTS} torneos creados en este dispositivo",color=Muted,fontSize=12.sp)
-   Spacer(Modifier.height(8.dp))
-   OutlinedTextField(value=title,onValueChange={title=LocalTournamentRules.cleanTitleInput(it)},label={Text("Nombre del torneo")},placeholder={Text("Ej. Liga del sábado")},modifier=Modifier.fillMaxWidth(),singleLine=true,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Cyan,focusedLabelColor=Cyan))
-   Spacer(Modifier.height(10.dp))
-   Button(onClick={add(title);title=""},enabled=LocalTournamentRules.validTitle(title)&&custom.size<LocalTournamentRules.MAX_CREATED_TOURNAMENTS,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Cyan,contentColor=Ink)){Text("Crear evento")}
-   if(custom.size>=LocalTournamentRules.MAX_CREATED_TOURNAMENTS){Text("Has alcanzado el límite de torneos locales. Elimina uno para crear otro.",color=Color(0xFFFFB86C),fontSize=11.sp)}
-   Text("Solo se guarda en este móvil; aún no se publica online.",color=Muted,fontSize=11.sp)
-  }
- }
- OutlinedTextField(value=search,onValueChange={search=it},label={Text("Buscar torneo")},modifier=Modifier.fillMaxWidth(),singleLine=true,leadingIcon={Icon(Icons.Filled.Search,null)},colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Cyan,focusedLabelColor=Cyan))
- Spacer(Modifier.height(10.dp))
- Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-  FilterChip(selected=filter=="all",onClick={filter="all"},label={Text("Todos")})
-  FilterChip(selected=filter=="registered",onClick={filter="registered"},label={Text("Inscritos")})
-  FilterChip(selected=filter=="created",onClick={filter="created"},label={Text("Creados")})
-  FilterChip(selected=alphabetical,onClick={alphabetical=!alphabetical},label={Text("A-Z")})
- }
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Start){
-  FilterChip(selected=filter=="available",onClick={filter="available"},label={Text("Sin inscripción")})
- }
- Spacer(Modifier.height(12.dp))
- val builtInEvents=listOf(LocalTournament("bx-local","Beyblade X · Arena abierta"),LocalTournament("pokemon-local","Pokémon · Liga amistosa"),LocalTournament("ie-local","Inazuma Eleven · Copa"))
- val createdIds=custom.map{it.id}.toSet()
- val visible=LocalTournamentRules.visibleEvents(builtInEvents+custom,regs,createdIds,search,filter)
- val displayed=LocalTournamentRules.sortByTitle(visible,alphabetical)
- Text(LocalTournamentRules.resultSummary(displayed.size),color=Muted,fontSize=12.sp)
- Spacer(Modifier.height(8.dp))
- displayed.forEach{event->
-  val isCreated=event.id in createdIds
-  TournamentCard(event.id,event.title,if(isCreated)"Evento local · solo en este dispositivo" else "Evento de demostración",event.id in regs,onShare={val shareIntent=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,LocalTournamentRules.shareText(event.title,event.id in regs,isCreated));putExtra(Intent.EXTRA_TITLE,event.title)};context.startActivity(Intent.createChooser(shareIntent,"Compartir torneo"))},onEdit=if(isCreated)({newTitle->edit(event.id,newTitle)})else null,onDelete=if(isCreated)({remove(event.id)})else null){toggle(event.id)}
- }
- if(displayed.isEmpty()){Text("Prueba a cambiar el filtro o la búsqueda.",color=Muted,fontSize=12.sp)}
+private val Ink = Color(0xFF07131D)
+private val Panel = Color(0xFF122536)
+private val Cyan = Color(0xFF35E6E0)
+private val Muted = Color(0xFFA8B8C6)
+private val Gold = Color(0xFFFFC857)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { AaxRoot() }
+    }
 }
-@Composable private fun TournamentCard(id:String,title:String,subtitle:String,registered:Boolean,onShare:()->Unit,onEdit:((String)->Unit)?=null,onDelete:(()->Unit)?=null,onToggle:()->Unit){
- var confirmDelete by remember(id) { mutableStateOf(false) }
- var editing by remember(id) { mutableStateOf(false) }
- var editTitle by remember(id) { mutableStateOf(title) }
- Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().padding(bottom=12.dp)){
-  Column(Modifier.padding(16.dp)){
-   Text(title,fontWeight=FontWeight.Bold,fontSize=17.sp)
-   Spacer(Modifier.height(5.dp))
-   Text(subtitle,color=Muted,fontSize=12.sp)
-   Spacer(Modifier.height(12.dp))
-   Button(onClick=onToggle,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=if(registered)Color(0xFF334455)else Cyan,contentColor=if(registered)Color.White else Ink)){Text(if(registered)"Cancelar inscripción local"else"Apuntarme (local)")}
-   Spacer(Modifier.height(4.dp))
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onShare){Icon(Icons.Filled.Share,null);Text("Compartir")};if(onEdit!=null){TextButton(onClick={editTitle=title;editing=true}){Icon(Icons.Filled.Edit,null);Text("Editar")}};if(onDelete!=null){TextButton(onClick={confirmDelete=true}){Icon(Icons.Filled.Delete,null);Text("Eliminar")}}}
-  }
- }
- if(editing && onEdit!=null){
-  AlertDialog(onDismissRequest={editing=false},title={Text("Editar torneo")},text={OutlinedTextField(value=editTitle,onValueChange={editTitle=LocalTournamentRules.cleanTitleInput(it)},label={Text("Nombre del torneo")},singleLine=true)},confirmButton={TextButton(onClick={onEdit(editTitle);editing=false},enabled=LocalTournamentRules.validTitle(editTitle)){Text("Guardar")}},dismissButton={TextButton(onClick={editing=false}){Text("Cancelar")}})
- }
- if(confirmDelete && onDelete!=null){
-  AlertDialog(onDismissRequest={confirmDelete=false},title={Text("Eliminar torneo")},text={Text("¿Eliminar \"$title\" de este dispositivo? También se quitará la inscripción local asociada.")},confirmButton={TextButton(onClick={onDelete();confirmDelete=false}){Text("Eliminar")}},dismissButton={TextButton(onClick={confirmDelete=false}){Text("Cancelar")}})
- }
+
+@Composable
+private fun AaxRoot() {
+    val context = LocalContext.current
+    val api = remember { AaxApiClient() }
+    val scope = rememberCoroutineScope()
+    var user by remember { mutableStateOf<JSONObject?>(null) }
+    var authReady by remember { mutableStateOf(false) }
+    var selected by remember { mutableIntStateOf(0) }
+    var game by remember { mutableStateOf("Beyblade X") }
+    var tournaments by remember { mutableStateOf(JSONArray()) }
+    var standings by remember { mutableStateOf(JSONArray()) }
+    var teams by remember { mutableStateOf(JSONArray()) }
+    var profile by remember { mutableStateOf<JSONObject?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        try { user = api.me().optJSONObject("user") }
+        catch (e: Exception) { error = e.message ?: "No se pudo comprobar la sesión." }
+        authReady = true
+    }
+    LaunchedEffect(selected, game, refresh, authReady, user?.optInt("id")) {
+        if (!authReady) return@LaunchedEffect
+        loading = true
+        error = null
+        try {
+            when (selected) {
+                1 -> tournaments = api.tournaments()
+                2 -> standings = api.standings(game)
+                3 -> teams = api.teams()
+                4 -> profile = user?.let { api.profile(it.optString("nick")) }
+            }
+        } catch (e: Exception) { error = e.message ?: "No se han podido cargar los datos de AAX." }
+        finally { loading = false }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, secondary = Gold, background = Ink, surface = Panel)) {
+        if (!authReady) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Cyan) }
+        } else if (user == null) {
+            LoginScreen(loading, error) { identifier, password ->
+                scope.launch {
+                    loading = true; error = null
+                    try {
+                        user = api.login(identifier, password).optJSONObject("user")
+                        if (user == null) error = "El servidor no ha devuelto la sesión."
+                        else { notice = "Sesión iniciada correctamente."; refresh++ }
+                    } catch (e: Exception) { error = e.message ?: "No se pudo iniciar sesión." }
+                    finally { loading = false }
+                }
+            }
+        } else {
+            Scaffold(
+                containerColor = Ink,
+                bottomBar = {
+                    NavigationBar(containerColor = Panel) {
+                        val labels = listOf("Inicio", "Torneos", "Ranking", "Equipos", "Perfil")
+                        val icons = listOf(Icons.Filled.Home, Icons.Filled.EmojiEvents, Icons.Filled.EmojiEvents, Icons.Filled.Groups, Icons.Filled.Person)
+                        labels.forEachIndexed { index, label ->
+                            NavigationBarItem(selected == index, { selected = index; error = null; notice = null },
+                                icon = { Icon(icons[index], contentDescription = label) }, label = { Text(label, fontSize = 10.sp) })
+                        }
+                    }
+                }
+            ) { padding ->
+                Column(Modifier.fillMaxSize().padding(padding)) {
+                    Header { refresh++ }
+                    if (error != null) Notice(error!!, true) { error = null }
+                    if (notice != null) Notice(notice!!, false) { notice = null }
+                    when (selected) {
+                        0 -> HomeScreen(user!!) { selected = it }
+                        1 -> TournamentsScreen(tournaments, loading) { id, join ->
+                            scope.launch {
+                                loading = true
+                                try { api.tournamentAction(join, id); notice = if (join) "Inscripción realizada." else "Inscripción cancelada."; refresh++ }
+                                catch (e: Exception) { error = e.message ?: "No se pudo actualizar la inscripción." }
+                                finally { loading = false }
+                            }
+                        }
+                        2 -> RankingScreen(standings, game) { game = it }
+                        3 -> TeamsScreen(teams, loading) { id, claim ->
+                            scope.launch {
+                                loading = true
+                                try {
+                                    if (claim) api.claimTeam(id) else api.requestTeam(id)
+                                    notice = if (claim) "Equipo reclamado." else "Solicitud enviada al capitán."
+                                    refresh++
+                                } catch (e: Exception) { error = e.message ?: "No se pudo completar la acción." }
+                                finally { loading = false }
+                            }
+                        }
+                        else -> ProfileScreen(profile, user!!, loading, { nick ->
+                            scope.launch {
+                                loading = true
+                                try {
+                                    val result = api.rename(nick)
+                                    user = result.optJSONObject("user") ?: user!!.put("nick", result.optString("nick", nick))
+                                    notice = "Nombre actualizado."
+                                    refresh++
+                                } catch (e: Exception) { error = e.message ?: "No se pudo actualizar el perfil." }
+                                finally { loading = false }
+                            }
+                        }) {
+                            scope.launch { try { api.logout() } catch (_: Exception) { }; user = null; profile = null; error = null; notice = null }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
-@Composable private fun Profile(name:String,games:Set<String>,registrations:Set<String>,customEvents:List<LocalTournament>,onName:(String)->Unit,onGames:(Set<String>)->Unit,onRestore:(LocalBackupPayload)->Unit){
- val context=LocalContext.current
- var pendingRestore by remember { mutableStateOf<LocalBackupPayload?>(null) }
- var importError by remember { mutableStateOf<String?>(null) }
- val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-  if(uri!=null){
-   try{pendingRestore=LocalBackupRules.parse(readBackupDocument(context,uri));importError=null}
-   catch(e:Exception){pendingRestore=null;importError=e.message?:"No se pudo leer la copia."}
-  }
- }
- var saveError by remember { mutableStateOf<String?>(null) }
- val saveLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
-  if(uri!=null){
-   try{
-    val backup=LocalBackupRules.json(name,games,registrations,customEvents)
-    val output=context.contentResolver.openOutputStream(uri,"w")?:throw IllegalArgumentException("No se pudo abrir el archivo de destino.")
-    output.use{it.write(backup.toByteArray(Charsets.UTF_8))}
-   }catch(e:Exception){saveError=e.message?:"No se pudo guardar la copia."}
-  }
- }
- SectionTitle("Perfil","Tu identidad en Alius X")
- OutlinedTextField(value=name,onValueChange={onName(PlayerProfileRules.cleanNameInput(it))},label={Text("Nombre de jugador")},supportingText={Text("${name.length}/${PlayerProfileRules.MAX_NAME_LENGTH} caracteres",color=Muted)},modifier=Modifier.fillMaxWidth(),singleLine=true,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Cyan,focusedLabelColor=Cyan))
- Spacer(Modifier.height(20.dp))
- Text("Juegos que practicas",fontWeight=FontWeight.Bold,fontSize=18.sp)
- PlayerProfileRules.availableGames.forEach{g->Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){Checkbox(checked=g in games,onCheckedChange={c->onGames(PlayerProfileRules.updateGame(games,g,c))},colors=CheckboxDefaults.colors(checkedColor=Cyan));Text(g)}}
- Spacer(Modifier.height(12.dp))
- Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)){
-  Column(Modifier.padding(16.dp)){
-   Text("Copia de seguridad",fontWeight=FontWeight.Bold,fontSize=18.sp,color=Cyan)
-   Spacer(Modifier.height(6.dp))
-   Text("Exporta o restaura tu perfil, juegos, inscripciones y torneos creados. La restauración reemplazará los datos locales actuales.",color=Muted,fontSize=12.sp)
-   Spacer(Modifier.height(10.dp))
-   OutlinedButton(onClick={saveLauncher.launch("academia-alius-x-backup.json")},modifier=Modifier.fillMaxWidth()){Icon(Icons.Filled.Save,null);Spacer(Modifier.width(8.dp));Text("Guardar copia JSON en un archivo")}
-   Spacer(Modifier.height(8.dp))
-   Button(onClick={val shareIntent=Intent(Intent.ACTION_SEND).apply{type="application/json";putExtra(Intent.EXTRA_TEXT,LocalBackupRules.json(name,games,registrations,customEvents));putExtra(Intent.EXTRA_TITLE,"Copia de seguridad Academia Alius X")};context.startActivity(Intent.createChooser(shareIntent,"Exportar copia de seguridad"))},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Cyan,contentColor=Ink)){Icon(Icons.Filled.Share,null);Spacer(Modifier.width(8.dp));Text("Compartir copia de seguridad")}
-   Spacer(Modifier.height(8.dp))
-   OutlinedButton(onClick={picker.launch(arrayOf("application/json","text/*"))},modifier=Modifier.fillMaxWidth()){Icon(Icons.Filled.Restore,null);Spacer(Modifier.width(8.dp));Text("Restaurar desde archivo JSON")}
-  }
- }
- Spacer(Modifier.height(12.dp))
- Text("Los datos se almacenan localmente. No hay sincronización online todavía.",color=Muted,fontSize=12.sp)
- if(pendingRestore!=null){
-  val payload=pendingRestore!!
-  AlertDialog(onDismissRequest={pendingRestore=null},title={Text("Confirmar restauración")},text={Column{Text("Se importará el perfil de ${payload.playerName}.");Spacer(Modifier.height(8.dp));Text("Juegos: ${payload.games.size} · Inscripciones: ${payload.registrations.size} · Torneos creados: ${payload.createdTournaments.size}");Spacer(Modifier.height(8.dp));Text("Esto reemplazará los datos locales actuales.",color=Color(0xFFFFB86C))}},confirmButton={TextButton(onClick={onRestore(payload);pendingRestore=null}){Text("Restaurar")}},dismissButton={TextButton(onClick={pendingRestore=null}){Text("Cancelar")}})
- }
- if(saveError!=null){
-  AlertDialog(onDismissRequest={saveError=null},title={Text("No se pudo guardar")},text={Text(saveError?:"Error al guardar")},confirmButton={TextButton(onClick={saveError=null}){Text("Cerrar")}})
- }
- if(importError!=null){
-  AlertDialog(onDismissRequest={importError=null},title={Text("No se pudo importar")},text={Text(importError?:"Archivo inválido")},confirmButton={TextButton(onClick={importError=null}){Text("Cerrar")}})
- }
+
+@Composable
+private fun Header(onRefresh: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = Cyan, shape = RoundedCornerShape(14.dp), modifier = Modifier.size(44.dp)) {
+            Box(contentAlignment = Alignment.Center) { Text("AAX", color = Ink, fontWeight = FontWeight.Black) }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("ACADEMIA ALIUS X", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("COMUNIDAD · JUEGO · COMPETICIÓN", color = Muted, fontSize = 9.sp)
+        }
+        IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "Actualizar", tint = Cyan) }
+    }
 }
-private fun readBackupDocument(context:android.content.Context,uri:android.net.Uri):String{
- val input=context.contentResolver.openInputStream(uri)?:throw IllegalArgumentException("No se pudo abrir el archivo.")
- input.use{stream->
-  val output=java.io.ByteArrayOutputStream()
-  val buffer=ByteArray(8192)
-  var total=0
-  while(true){val count=stream.read(buffer);if(count<0)break;total+=count;require(total<=256*1024){"La copia supera el tamaño máximo permitido."};output.write(buffer,0,count)}
-  return output.toString("UTF-8")
- }
+
+@Composable
+private fun LoginScreen(loading: Boolean, error: String?, onLogin: (String, String) -> Unit) {
+    var identifier by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+        Text("AAX", color = Cyan, fontWeight = FontWeight.Black, fontSize = 48.sp)
+        Text("ACADEMIA ALIUS X", fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("Entra con la misma cuenta que utilizas en la web.", color = Muted)
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(identifier, { identifier = it }, label = { Text("Usuario o correo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(password, { password = it }, label = { Text("Contraseña") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        if (error != null) { Spacer(Modifier.height(10.dp)); Text(error, color = Color(0xFFFF8B8B), fontSize = 12.sp) }
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = { onLogin(identifier, password) }, enabled = !loading && identifier.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Iniciar sesión")
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Si aún no tienes cuenta, regístrate en academiaaliusx.com. El correo debe estar verificado.", color = Muted, fontSize = 11.sp)
+    }
 }
+
+@Composable
+private fun HomeScreen(user: JSONObject, navigate: (Int) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Text("TU UNIVERSO GAMER", color = Cyan, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, fontSize = 11.sp)
+        Spacer(Modifier.height(8.dp))
+        Text("¡Bienvenido, ${user.optString("nick", "Jugador")}!", fontSize = 28.sp, fontWeight = FontWeight.Black)
+        Spacer(Modifier.height(8.dp))
+        Text("Tu comunidad y tus competiciones, conectadas con AAX.", color = Muted)
+        Spacer(Modifier.height(22.dp))
+        HomeCard("Torneos", "Consulta competiciones e inscríbete.", Icons.Filled.EmojiEvents) { navigate(1) }
+        HomeCard("Clasificación", "Puntos y resultados por juego.", Icons.Filled.EmojiEvents) { navigate(2) }
+        HomeCard("Equipos", "Explora escuadras y solicita unirte.", Icons.Filled.Groups) { navigate(3) }
+        HomeCard("Tu perfil", "Estadísticas y datos de tu cuenta.", Icons.Filled.Person) { navigate(4) }
+        Spacer(Modifier.height(12.dp))
+        Text("Información consultada desde la API de Academia Alius X.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun HomeCard(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Cyan, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.Bold); Text(subtitle, color = Muted, fontSize = 12.sp) }
+        }
+    }
+}
+
+@Composable
+private fun Heading(title: String, subtitle: String) {
+    Column(Modifier.padding(top = 8.dp, bottom = 16.dp)) {
+        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Black)
+        Text(subtitle, color = Cyan, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun TournamentsScreen(data: JSONArray, loading: Boolean, action: (Int, Boolean) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Heading("Torneos", "Competiciones de Academia Alius X")
+        if (data.length() == 0 && !loading) Text("No hay torneos disponibles.", color = Muted)
+        LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(data.objects(), key = { it.optInt("id") }) { item ->
+                val joined = item.optInt("joined") > 0
+                val status = item.optString("status")
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(item.optString("name", "Torneo"), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text(item.optString("game"), color = Cyan, fontSize = 12.sp)
+                        Text("Fecha: ${item.optString("date", "Por confirmar")}", color = Muted, fontSize = 12.sp)
+                        Text("Participantes: ${item.optInt("n")}", color = Muted, fontSize = 12.sp)
+                        Spacer(Modifier.height(10.dp))
+                        if (status == "open") Button(onClick = { action(item.optInt("id"), !joined) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (joined) "Cancelar inscripción" else "Inscribirme")
+                        } else Text(if (status == "done") "Finalizado" else "Inscripciones cerradas", color = Gold, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RankingScreen(data: JSONArray, game: String, onGame: (String) -> Unit) {
+    val games = listOf("Beyblade X", "Pokémon", "Inazuma Eleven", "Bakugan", "Yo-kai Watch")
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Heading("Clasificación", "Puntos y resultados oficiales")
+        games.chunked(3).forEach { group ->
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                group.forEach { value -> FilterChip(selected = game == value, onClick = { onGame(value) }, label = { Text(value, fontSize = 10.sp) }) }
+            }
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(data.objects()) { item ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.optString("rank", "•"), color = Gold, fontWeight = FontWeight.Black, modifier = Modifier.width(26.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(item.optString("display_nick", item.optString("nick")), fontWeight = FontWeight.Bold)
+                            Text("Podios: ${item.optInt("wins")} · Victorias: ${item.optInt("match_wins")} · Derrotas: ${item.optInt("match_losses")}", color = Muted, fontSize = 10.sp)
+                        }
+                        Text("${item.optInt("pts")} pts", color = Cyan, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+        if (data.length() == 0) Text("Todavía no hay resultados para este juego.", color = Muted)
+    }
+}
+
+@Composable
+private fun TeamsScreen(data: JSONArray, loading: Boolean, action: (Int, Boolean) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Heading("Equipos", "Escuadras de la comunidad AAX")
+        if (data.length() == 0 && !loading) Text("No hay equipos disponibles.", color = Muted)
+        LazyColumn(contentPadding = PaddingValues(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(data.objects(), key = { it.optInt("id") }) { team ->
+                val claimable = team.optInt("claimable") == 1
+                val recruiting = team.optInt("recruiting") == 1
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(team.optString("tag", "AAX"), color = Cyan, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(team.optString("name", "Equipo"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(team.optString("game"), color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(team.optString("description", "Comunidad AAX"), color = Muted, fontSize = 12.sp)
+                        Text("Capitán: ${team.optString("captain", if (claimable) "Vacante" else "Por confirmar")} · Miembros: ${team.optInt("size")}", color = Muted, fontSize = 11.sp)
+                        if (claimable || recruiting) {
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(onClick = { action(team.optInt("id"), claimable) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (claimable) "Reclamar equipo" else "Solicitar unirme")
+                            }
+                        } else Text("Reclutamiento cerrado", color = Gold, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(profile: JSONObject?, user: JSONObject, loading: Boolean, rename: (String) -> Unit, logout: () -> Unit) {
+    var nick by remember(user.optString("nick")) { mutableStateOf(user.optString("nick")) }
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+        Heading("Tu perfil", "Cuenta compartida con la web AAX")
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text(user.optString("nick", "Jugador"), fontWeight = FontWeight.Black, fontSize = 22.sp)
+                Text("Rol: ${user.optString("role", "player")}", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(nick, { nick = it.take(20) }, label = { Text("Nombre principal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { rename(nick) }, enabled = !loading && nick.trim().length in 3..20 && nick.trim() != user.optString("nick"), modifier = Modifier.fillMaxWidth()) { Text("Guardar nombre") }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("Estadísticas", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        val stats = profile?.optJSONArray("games") ?: JSONArray()
+        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(stats.objects()) { stat ->
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(stat.optString("game"), color = Cyan, fontWeight = FontWeight.Bold)
+                        Text("${stat.optInt("pts")} puntos · puesto ${stat.optInt("rank")}", fontWeight = FontWeight.SemiBold)
+                        Text("${stat.optInt("wins")} victorias · ${stat.optInt("losses")} derrotas · ${stat.optDouble("win_pct")} % victorias", color = Muted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        if (profile == null && loading) CircularProgressIndicator(color = Cyan)
+        OutlinedButton(onClick = logout, modifier = Modifier.fillMaxWidth()) { Text("Cerrar sesión") }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun Notice(message: String, isError: Boolean, dismiss: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = if (isError) Color(0xFF4A2028) else Color(0xFF123D3B)),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(message, modifier = Modifier.weight(1f), fontSize = 12.sp)
+            TextButton(onClick = dismiss) { Text("Cerrar") }
+        }
+    }
+}
+
+private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
