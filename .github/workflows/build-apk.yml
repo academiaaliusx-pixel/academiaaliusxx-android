@@ -7,6 +7,7 @@ on:
       - release/native-icon-v1.0.16
       - release/aax-branding-1.0.17
       - release/aax-v24.12.1
+      - release/aax-native-api-integration-24.12.1
 permissions:
   contents: read
 jobs:
